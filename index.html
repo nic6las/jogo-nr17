@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NR-17: O Empregador</title>
+<meta name="claude:search" content="Jogo de terror retrô em primeira pessoa, no estilo Doom, ambientado num escritório assombrado. O jogador explora salas, coleta materiais ergonômicos e evidências baseadas na NR-17 e monta uma carta de denúncia contra uma entidade empregadora. Visual pixelado, sustos e perseguições.">
+<style>*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#ccc;font-family:"Courier New",monospace}
+body{display:flex;align-items:center;justify-content:center}
+#w{position:relative;width:min(100vw,160vh);aspect-ratio:8/5;font-size:clamp(9px,1.7vw,17px);overflow:hidden;background:#000}
+#c{width:100%;height:100%;image-rendering:pixelated;display:block}
+#w:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,#000 120%)}
+#hud{position:absolute;inset:0;pointer-events:none;text-shadow:1px 1px #000}
+#obj{position:absolute;top:1%;left:1%;background:#000a;border:1px solid #600;padding:.5em;max-width:46%;line-height:1.35}
+#m{position:absolute;top:1%;right:1%;max-width:42%;color:#ff4;text-align:right}
+#pr{position:absolute;bottom:18%;width:100%;text-align:center;color:#fff;font-weight:bold}
+#bars{position:absolute;bottom:1%;left:1%;display:grid;grid-template-columns:auto 14em;gap:.2em .6em;align-items:center;color:#c33}
+#bars i{display:block;height:.9em;border:1px solid #700;background:#200}
+#bars b{display:block;height:100%;background:#b00;width:100%}
+#pg{background:#0a6!important}
+#inv{position:absolute;bottom:1%;right:1%;font-size:1.8em;letter-spacing:.2em}
+#fl{position:absolute;inset:0;background:#f00;opacity:0;pointer-events:none;mix-blend-mode:screen}
+.ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#000d;overflow:auto;padding:2%}
+.bx{max-width:92%;max-height:96%;overflow:auto;border:2px solid #a00;background:#0b0606;padding:1em 1.4em;line-height:1.45;box-shadow:0 0 30px #500}
+.bx h1,.bx h2{color:#d22;margin:.2em 0;letter-spacing:.1em}
+button{font:inherit;background:#300;color:#fcc;border:2px solid #a00;padding:.4em 1em;margin:.4em .4em 0 0;cursor:pointer}
+button:hover{background:#a00;color:#fff}
+select,input{font:inherit;background:#111;color:#ddd;border:1px solid #a00;max-width:100%}
+.r{border:1px solid #422;padding:.4em;margin:.4em 0}.off{opacity:.4}
+small{color:#999}pre{white-space:pre-wrap;color:#cfc;font:inherit}
+details{margin:.3em 0}summary{cursor:pointer;color:#fc6}
+#ctl{position:absolute;bottom:9%;width:100%;text-align:center;font-size:.9em;color:#bbb;background:#0008;padding:.2em}#ctl b{color:#fc6}.ax{padding:.2em .5em;margin:.2em .2em 0 0}.vt{font-size:3.2em;font-weight:bold;color:#4d8;text-align:center;letter-spacing:.15em;line-height:1.3;text-shadow:0 0 20px #4d8;animation:vt 2.8s ease-out}@keyframes vt{0%{transform:scale(3);opacity:0;filter:blur(10px)}30%{transform:scale(1);opacity:1;filter:none}}.ax.on{background:#a00;color:#fff}</style></head>
+<body>
+<div id="w">
+<canvas id="c"></canvas>
+<div id="hud">
+<div id="obj"></div><div id="m"></div><div id="pr"></div>
+<div id="bars"><span>SANIDADE</span><i><b id="hp"></b></i><span>PROVAS</span><i><b id="pg"></b></i></div>
+<div id="inv"></div><div id="ctl"><b>W A S D</b> andar · <b>← →</b> girar · <b>Shift</b> correr · <b>E</b> pegar/abrir · <b>Tab</b> inventário · <b>C</b> carta</div>
+</div>
+<div id="fl"></div>
+<div id="p" class="ov"></div>
+</div>
+<script>'use strict';
+(()=>{
+const $=s=>document.querySelector(s),W=320,H=200,cv=$('#c'),g=cv.getContext('2d');
+cv.width=W;cv.height=H;
+/* ================= DADOS ================= */
+const NAMES=['Recepção','Escritório administrativo','Sala dos funcionários','Setor de RH','Sala do empregador'];
+const CAT={mob:'17.4 Mobiliário dos postos de trabalho',eqp:'17.5 Equipamentos dos postos de trabalho',amb:'17.6 Condições ambientais de trabalho',org:'17.7 Organização do trabalho',aep:'17.2 Avaliação ergonômica preliminar / AET'};
+const MAT={
+cad:{n:'Cadeira ergonômica',e:'🪑',d:'Assento e encosto com ajustes de altura e inclinação.',f:'Apoia a coluna e se ajusta à pessoa.',p:'Dor lombar e cansaço.',nr:'17.4 Mobiliário: a norma pede assento com ajustes no trabalho sentado (exigência).',t:'Uma cadeira isolada não garante conformidade: depende do posto, da tarefa e de quem a usa.'},
+pes:{n:'Apoio para os pés',e:'🦶',d:'Superfície inclinável e regulável sob a mesa.',f:'Apoia os pés quando não alcançam o chão.',p:'Má circulação e dor lombar.',nr:'17.4 Mobiliário: previsto quando necessário, conforme o posto.',t:'É uma solução para uma necessidade específica; nem todo posto exige.'},
+mon:{n:'Suporte de monitor',e:'🖥️',d:'Base ou braço que regula altura e distância da tela.',f:'Deixa a tela na altura dos olhos.',p:'Dor no pescoço e cansaço visual.',nr:'17.5 Equipamentos: o posto deve permitir boa postura e regulagem. O suporte é uma forma de fazer isso (recomendação geral).',t:'A posição ideal depende da tarefa, da iluminação e da pessoa.'},
+tec:{n:'Teclado ergonômico',e:'⌨️',d:'Teclado com formato e inclinação que reduzem desvios dos punhos.',f:'Mantém os punhos mais retos.',p:'Dor em punhos e ombros.',nr:'17.5 Equipamentos: o equipamento deve permitir boa postura. O modelo ergonômico é recomendação geral.',t:'Um teclado "ergonômico" não substitui pausas, boa postura e organização do trabalho.'},
+mou:{n:'Mouse ergonômico',e:'🖱️',d:'Mouse com formato que apoia a mão e reduz a torção do antebraço.',f:'Reduz esforço e torção do punho.',p:'Dor na mão e no punho.',nr:'17.5 Equipamentos: mesma ideia do teclado (recomendação geral).',t:'A escolha do modelo deve considerar o tamanho da mão e a tarefa.'}};
+const EV=[
+{t:'Relato: dor lombar',x:'"Sinto dor nas costas. A cadeira não ajusta."',c:'mob',r:'Recepção'},
+{t:'Ata: mesas altas, pés no ar',x:'Mesas e cadeiras de altura fixa. Pés sem apoio no piso.',c:'mob',r:'Escritório'},
+{t:'Foto: monitor baixo demais',x:'Telas baixas, sem regulagem de altura. Dor no pescoço.',c:'eqp',r:'Escritório'},
+{t:'Planilha de metas diárias',x:'Metas sem pausas, digitação por horas. Post-it: "cofre = 1742".',c:'org',r:'Sala dos funcionários'},
+{t:'E-mail: reflexo nas telas',x:'Luz forte demais e reflexo nas telas. Ninguém mediu.',c:'amb',r:'Sala dos funcionários'},
+{t:'Laudo engavetado (cofre)',x:'Laudo ergonômico pedia mudanças. Foi ignorado.',c:'aep',r:'cofre da Sala dos funcionários'},
+{t:'RH: nenhuma avaliação ergonômica',x:'Nenhuma avaliação ergonômica dos postos.',c:'aep',r:'RH'},
+{t:'RH: horas extras e ritmo',x:'Jornada longa, pressão por produção e sem pausas.',c:'org',r:'RH'},
+{t:'Medição: ruído e calor',x:'Sala quente e com ruído constante. Causa fadiga.',c:'amb',r:'Sala do empregador'}];
+const REQ=[1,3,5,7];
+const SH={mob:'Mobiliário',eqp:'Equipamentos',amb:'Ambiente',org:'Organização',aep:'Avaliação'};
+const HINT=['cadeira e assento do posto','mesa/cadeira sem regulagem de altura','tela e sua regulagem (equipamento)','metas, ritmo e pausas','iluminação e reflexos do ambiente','falta de análise ergonômica do trabalho','falta de avaliação ergonômica dos postos','jornada, ritmo e pausas','temperatura e ruído do ambiente'];
+const ALT={2:['mob']};
+const good=i=>C.as[i]==EV[i].c||(ALT[i]||[]).includes(C.as[i]);
+/* ================= MAPA ================= */
+const MW=36,MH=11,map=[];
+for(let y=0;y<MH;y++){map[y]=[];for(let x=0;x<MW;x++){let v=0;
+ if(!x||!y||x==MW-1||y==MH-1)v=1;
+ else if(x%7==0)v=y==5?9:1;
+ else{const k=x-(Math.floor((x-1)/7)*7+1);if((y==2||y==8)&&(k==1||k==2))v=2}
+ map[y][x]=v}}
+const doors=[0,1,2,3].map(()=>({open:0}));
+const cell=(x,y)=>{const v=(map[y]||[])[x];if(v===undefined)return 1;if(v==9&&doors[x/7-1].open)return 0;return v};
+/* ================= TEXTURAS E SPRITES ================= */
+const mk=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));return c};
+const rn=(x,n)=>{for(let i=0;i<n;i++){x.fillStyle=`rgba(0,0,0,${Math.random()*.3})`;x.fillRect(Math.random()*64|0,Math.random()*64|0,2,2)}};
+const T=[0,
+mk(64,64,x=>{x.fillStyle='#4a5a4a';x.fillRect(0,0,64,64);x.fillStyle='#364236';x.fillRect(0,0,64,6);x.fillRect(0,58,64,6);for(let i=0;i<64;i+=16){x.fillStyle='#2a342a';x.fillRect(i,6,2,52)}rn(x,220)}),
+mk(64,64,x=>{x.fillStyle='#5a3d22';x.fillRect(0,0,64,64);x.fillStyle='#3a2512';x.fillRect(0,28,64,3);x.fillRect(30,0,3,64);x.fillStyle='#c9a227';x.fillRect(14,14,6,3);x.fillRect(42,44,6,3);rn(x,200)}),
+mk(64,64,x=>{x.fillStyle='#303040';x.fillRect(0,0,64,64);x.fillStyle='#1c1c28';x.fillRect(6,6,52,58);x.fillStyle='#c9a227';x.fillRect(48,32,6,6);x.fillStyle='#900';x.fillRect(0,0,64,4);rn(x,100)})];
+const emo=e=>mk(32,32,x=>{x.font='26px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(e,16,17)});
+const IMG={lure:emo('📞'),doc:emo('📄'),safe:emo('🔒'),desk:emo('⚖️')};for(const k in MAT)IMG[k]=emo(MAT[k].e);
+const entImg=mk(64,96,x=>{x.fillStyle='#0a0a0a';x.fillRect(14,30,36,66);x.fillRect(4,32,12,50);x.fillRect(48,32,12,50);
+ x.fillStyle='#ddd';x.fillRect(28,32,8,26);x.fillStyle='#b00';x.fillRect(30,36,4,22);
+ x.fillStyle='#b9a99a';x.beginPath();x.ellipse(32,18,13,17,0,0,7);x.fill();
+ x.fillStyle='#000';x.fillRect(26,26,12,10);x.fillStyle='#f00';x.fillRect(23,12,6,4);x.fillRect(35,12,6,4);
+ x.fillStyle='#b9a99a';x.fillRect(2,80,8,6);x.fillRect(54,80,8,6)});
+/* ================= ESTADO ================= */
+const P={x:3.5,y:5.5,a:0},E={x:0,y:0,on:0,t:0,cd:0,nx:null};
+const G={st:'menu',hp:100,lures:0,lure:null,rage:0,sc:0,msgT:0,ambT:8,stepT:0,phone:0,flick:1,room:0,scared:{}};
+const ev=new Set(),mats=new Set(),C={as:{},m:new Set()};
+const S=[];
+const add=(x,y,img,kind,o={})=>S.push(Object.assign({x:x+.5,y:y+.5,img,kind,sc:.35,hv:.05},o));
+add(5,3,IMG.doc,'doc',{id:0});add(12,3,IMG.cad,'mat',{k:'cad'});add(9,6,IMG.pes,'mat',{k:'pes'});
+add(12,8,IMG.doc,'doc',{id:1});add(9,1,IMG.doc,'doc',{id:2});
+add(19,2,IMG.mon,'mat',{k:'mon'});add(16,6,IMG.tec,'mat',{k:'tec'});add(19,8,IMG.doc,'doc',{id:3});add(15,1,IMG.doc,'doc',{id:4});
+add(19,9,IMG.safe,'safe',{id:5});add(26,6,IMG.mou,'mat',{k:'mou'});add(22,3,IMG.doc,'doc',{id:6});add(26,2,IMG.doc,'doc',{id:7});
+add(33,2,IMG.doc,'doc',{id:8});add(32,5,IMG.desk,'desk',{sc:.5});add(13,1,IMG.lure,'lure');add(27,8,IMG.lure,'lure');
+const ES={x:0,y:0,img:entImg,kind:'ent',sc:.95,hv:0};S.push(ES);
+/* ================= ÁUDIO ================= */
+let AC,mast,nb,cg,co;
+function aud(){if(AC)return;AC=new(window.AudioContext||window.webkitAudioContext)();mast=AC.createGain();mast.gain.value=.6;mast.connect(AC.destination);
+ nb=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ [55,58.3,110.5].forEach((f,i)=>{const o=AC.createOscillator(),gn=AC.createGain(),lf=AC.createBiquadFilter();o.type=i>1?'triangle':'sawtooth';o.frequency.value=f;gn.gain.value=i>1?.02:.03;lf.type='lowpass';lf.frequency.value=200;o.connect(lf);lf.connect(gn);gn.connect(mast);o.start()});
+ co=AC.createOscillator();cg=AC.createGain();cg.gain.value=0;co.type='square';co.frequency.value=82;co.connect(cg);cg.connect(mast);co.start()}
+function nz(dur,fq,vol){if(!AC)return;const s=AC.createBufferSource(),f=AC.createBiquadFilter(),gn=AC.createGain(),t=AC.currentTime;s.buffer=nb;s.loop=true;f.type='bandpass';f.frequency.value=fq;gn.gain.setValueAtTime(vol,t);gn.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(gn);gn.connect(mast);s.start();s.stop(t+dur)}
+function tn(fq,dur,vol,ty='sine'){if(!AC)return;const o=AC.createOscillator(),gn=AC.createGain(),t=AC.currentTime;o.type=ty;o.frequency.value=fq;gn.gain.setValueAtTime(vol,t);gn.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(gn);gn.connect(mast);o.start();o.stop(t+dur)}
+const ring=()=>{for(let i=0;i<6;i++)setTimeout(()=>{tn(1400,.12,.12,'square');tn(1100,.12,.1,'square')},i*220)};
+const keys=()=>{for(let i=0;i<8;i++)setTimeout(()=>nz(.03,3000,.07),i*90+Math.random()*60)};
+/* ================= UI ================= */
+const pn=$('#p');
+function panel(h,st='panel'){pn.innerHTML=`<div class=bx>${h}</div>`;pn.style.display='flex';G.st=st;if(document.pointerLockElement)document.exitPointerLock()}
+function closeP(){if(G.st!='panel')return;pn.style.display='none';G.st='play';hud()}
+function msg(t){$('#m').textContent=t;G.msgT=4}
+function scare(big){const f=$('#fl');f.style.transition='none';f.style.opacity=big?.9:.5;requestAnimationFrame(()=>{f.style.transition='opacity 1s';f.style.opacity=0});G.shake=big?.6:.3;nz(.9,700,.7);tn(60,.9,.5,'sawtooth');if(big)tn(900,.4,.2,'square')}
+function hud(){const r=G.room,nx=r<4?REQ[r]:0;
+ $('#obj').innerHTML=`<b>FASE ${r+1} — ${NAMES[r]}</b><br>${mats.size==5?'☑':'☐'} Materiais ergonômicos ${mats.size}/5<br>${ev.size==EV.length?'☑':'☐'} Evidências ${ev.size}/${EV.length}<br>☐ Montar a carta (tecla C)<br>☐ Entregar a carta na mesa da última sala${r<4?`<br><small>Para abrir a próxima porta: ${ev.size}/${nx} evidências</small>`:''}`;
+ $('#hp').style.width=Math.max(0,G.hp)+'%';$('#pg').style.width=(ev.size+mats.size)/(EV.length+5)*100+'%';
+ $('#inv').textContent=[...mats].map(k=>MAT[k].e).join('')+(G.lures?' 📞×'+G.lures:'')}
+function menu(){panel(`<h1>NR-17: O EMPREGADOR</h1><p>Nesta empresa, as pessoas adoecem em suas mesas. Uma entidade esconde tudo.</p><p>Colete <b>5 materiais</b> e <b>9 evidências</b>, monte a <b>carta de denúncia</b> e entregue ao Empregador. Ele fica mais rápido a cada prova.</p><p><b>COMO JOGAR</b><br><b>W / S</b> andar para frente / trás<br><b>A / D</b> andar de lado<br><b>← / →</b> girar a câmera (ou mouse, clicando na tela)<br><b>Shift</b> correr<br><b>E</b> pegar, abrir e ler<br><b>F</b> telefone-isca · <b>Tab</b> inventário · <b>C</b> carta · <b>P</b> pausa</p><p><small>Jogo educativo. Consulte o texto oficial da NR-17.</small></p><button id=go>INICIAR</button>`,'menu');$('#go').onclick=start}
+function start(){aud();if(AC.state=='suspended')AC.resume();G.t0=performance.now();pn.style.display='none';G.st='play';hud();msg('Fase 1. Chegue perto dos objetos e aperte E.')}
+function inventory(){let h='<h2>INVENTÁRIO E INVESTIGAÇÃO</h2><h3>Materiais ergonômicos</h3>';
+ for(const k in MAT){const m=MAT[k];h+=mats.has(k)?`<details><summary>${m.e} ${m.n}</summary>${info(m)}</details>`:`<div class=off>▫ ??? (não encontrado)</div>`}
+ h+='<h3>Evidências</h3>';EV.forEach((e,i)=>{h+=ev.has(i)?`<details><summary>📄 ${e.t}</summary>${e.x}</details>`:`<div class=off>▫ ??? (não encontrada)</div>`});
+ panel(h+'<button onclick="document.dispatchEvent(new Event(\'cl\'))">Fechar (Esc)</button>')}
+const info=m=>`<p>${m.d}</p><p><b>Para que serve:</b> ${m.f}<br><b>Evita:</b> ${m.p}<br><b>NR-17:</b> ${m.nr}</p><p><small>⚠ ${m.t}</small></p>`;
+document.addEventListener('cl',closeP);
+/* ===== carta ===== */
+function score(){let ok=0,m=0;EV.forEach((e,i)=>{if(ev.has(i)&&good(i))ok++});for(const k in MAT)if(mats.has(k)&&C.m.has(k))m++;return{ok,m,s:Math.round(100*(.75*ok/EV.length+.25*m/5))}}
+function carta(fin){let h='<h2>CARTA DE DENÚNCIA — MONTAGEM</h2><p>Toque no tema de cada evidência (use a pista). Os materiais já estão marcados. Depois clique no botão de baixo.</p><p><b>Nota atual: '+score().s+'% (precisa de 70%)</b></p>';
+ EV.forEach((e,i)=>{h+=ev.has(i)?`<div class=r><b>${e.t}</b><br><small>${e.x}</small><br><small style="color:#fc6">Pista: ${HINT[i]}</small><br>${Object.keys(CAT).map(k=>`<button class="ax${C.as[i]==k?' on':''}" data-e=${i} data-k=${k}>${SH[k]}</button>`).join('')}</div>`:`<div class="r off">🔒 Evidência não encontrada</div>`});
+ h+='<div class=r><b>Materiais a avaliar/fornecer</b><br>';for(const k in MAT)h+=mats.has(k)?`<label><input type=checkbox data-m=${k} ${C.m.has(k)?'checked':''}> ${MAT[k].e} ${MAT[k].n}</label><br>`:`<span class=off>🔒 item não encontrado</span><br>`;
+ h+='</div><button id=gen>'+(fin?'VER A CARTA E ENTREGAR':'GERAR CARTA')+'</button><button id=cx>Voltar</button>';panel(h);
+ pn.onclick=e=>{const t=e.target;if(t.dataset.k){C.as[t.dataset.e]=t.dataset.k;const sc=pn.firstChild.scrollTop;carta(fin);pn.firstChild.scrollTop=sc}};pn.onchange=e=>{const t=e.target;if(t.dataset.m){t.checked?C.m.add(t.dataset.m):C.m.delete(t.dataset.m)}};
+ $('#cx').onclick=closeP;$('#gen').onclick=()=>doc(fin)}
+function doc(fin){const r=score(),as=EV.map((e,i)=>ev.has(i)&&C.as[i]?`- ${e.t} → ${CAT[C.as[i]]}`:null).filter(Boolean),axes=[...new Set(Object.entries(C.as).filter(([i,v])=>v&&ev.has(+i)).map(([i,v])=>CAT[v]))];
+ const miss=[],lost=EV.filter((e,i)=>!ev.has(i));if(lost.length)miss.push(`Faltam ${lost.length} evidência(s) para encontrar. Procure em: ${[...new Set(lost.map(e=>e.r))].join(', ')}.`);
+ const wr=EV.filter((e,i)=>ev.has(i)&&!good(i)).length;if(wr)miss.push(`Tema errado em: ${EV.filter((e,i)=>ev.has(i)&&!good(i)).map(e=>'"'+e.t+'"').join('; ')}. Clique em Editar e escolha o tema da pista.`);
+ const nm=Object.keys(MAT).filter(k=>!mats.has(k)||!C.m.has(k));if(nm.length)miss.push(`Materiais que faltam na carta: ${nm.map(k=>MAT[k].n).join(', ')}.`);
+ const txt=`CARTA DE DENÚNCIA (FICTÍCIA E EDUCATIVA)\n\n1. IDENTIFICAÇÃO\nEmpresa: Sombra & Cia Ltda. (empresa fictícia)\n\n2. IRREGULARIDADES E EVIDÊNCIAS\n${as.join('\n')||'(nenhuma relacionada)'}\n\n3. MATERIAIS ERGONÔMICOS\n${[...C.m].filter(k=>mats.has(k)).map(k=>'- '+MAT[k].n).join('\n')||'(nenhum selecionado)'}\n(A adequação depende da análise de cada posto e das pessoas que o usam.)\n\n4. FUNDAMENTAÇÃO (eixos da NR-17)\n${axes.map(a=>'- '+a).join('\n')||'(nenhum)'}\n\n5. SOLICITAÇÃO\nAvaliação ergonômica dos postos e adequação do mobiliário, equipamentos, condições ambientais e organização do trabalho.\n\n6. CONCLUSÃO\nOs fatos acima indicam possíveis desconformidades que merecem apuração.\n\nNOTA DAS PROVAS: ${r.s}% (precisa de 70% para vencer)\nTemas certos: ${r.ok}/9 · Materiais incluídos: ${r.m}/5\nPENDÊNCIAS:\n${miss.join('\n')||'Nenhuma.'}\n\nDocumento fictício e educativo. Não é peça jurídica oficial nem garante fundamento para condenação. Confira o texto vigente da NR-17.`;
+ panel(`<h2>CARTA GERADA</h2><pre>${txt.replace(/</g,'&lt;')}</pre><button id=bk>Editar</button>${fin?'<button id=pt>ENTREGAR A CARTA AO EMPREGADOR</button>':'<button id=cx>Fechar</button>'}`);
+ $('#bk').onclick=()=>carta(fin);($('#dl')||{}).onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download='carta-nr17.txt';a.click()};
+ if(fin)$('#pt').onclick=()=>protocolar(r.s);else $('#cx').onclick=closeP}
+function protocolar(s){if(s>=70){tn(440,1.5,.3);tn(660,1.5,.2);end(true,s)}else{G.rage++;scare(1);E.on=1;spawn(4);pn.style.display='none';G.st='play';msg(`Nota ${s}%: precisa de 70%. Veja as pendências na carta, corrija e tente de novo.`)}}
+function win(s){G.st='end';ES.gone=true;[330,440,550,660,880].forEach((f,i)=>setTimeout(()=>tn(f,1,.2,'triangle'),i*280));nz(1.8,500,.6);const f=$('#fl');f.style.background='#fff';f.style.transition='none';f.style.opacity=1;requestAnimationFrame(()=>{f.style.transition='opacity 2.5s';f.style.opacity=0});
+ pn.innerHTML='<div class=vt>O EMPREGADOR<br>FOI DERROTADO</div>';pn.style.display='flex';
+ setTimeout(()=>{const t=Math.round((performance.now()-G.t0)/1000),tm=(t/60|0)+':'+String(t%60).padStart(2,'0'),st=s>=90?'⭐⭐⭐':s>=80?'⭐⭐':'⭐';
+  panel(`<h1 style="color:#4d8">✔ VITÓRIA — TRABALHADORES LIBERTADOS</h1><p>Com ${s}% de provas, a carta derrotou o Empregador. As luzes se acendem. ${st}</p><div class=r>⏱ Tempo: ${tm}<br>📄 Evidências: ${ev.size}/${EV.length}<br>🪑 Materiais: ${mats.size}/5<br>🧠 Sanidade restante: ${Math.round(G.hp)}%</div><h3>O que você aprendeu</h3><ul><li><b>Mobiliário (17.4):</b> cadeira e apoio de pés ajustáveis ao posto</li><li><b>Equipamentos (17.5):</b> tela, teclado e mouse que permitam boa postura</li><li><b>Ambiente (17.6):</b> luz, ruído e temperatura adequados</li><li><b>Organização (17.7):</b> ritmo, metas e pausas</li><li><b>Avaliação (17.2):</b> analisar o posto antes de mudar</li></ul><p><small>Jogo educativo. Consulte o texto oficial da NR-17.</small></p><button onclick=location.reload()>JOGAR DE NOVO</button>`,'end')},2800)}
+function end(w,s){if(w)return win(s);panel(w?`<h1 style="color:#4d8">LIBERTAÇÃO</h1><p>Com ${s}% de provas, a carta derrota o Empregador. As luzes se acendem e os funcionários são libertados.</p><p><small>Na vida real, a ergonomia depende da avaliação de cada posto. Consulte a NR-17.</small></p><button onclick=location.reload()>JOGAR DE NOVO</button>`:`<h1>VOCÊ FOI ABSORVIDO</h1><p>O Empregador transformou você em mais uma planilha. Sua sanidade chegou a zero.</p><button onclick=location.reload()>TENTAR DE NOVO</button>`,'end')}
+/* ================= LÓGICA ================= */
+const K={};
+addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName)){if(e.code=='Escape')closeP();return}
+ if(e.code.startsWith('Arrow')||e.code=='Tab'||e.code=='Space')e.preventDefault();K[e.code]=1;
+ if(e.code=='Escape'||(e.code=='Tab'&&G.st=='panel'))closeP();else if(G.st=='play'){if(e.code=='Tab')inventory();if(e.code=='KeyC')carta(0);if(e.code=='KeyE')act();if(e.code=='KeyF')lure();if(e.code=='KeyP'){panel('<h2>PAUSA</h2><button id=rs>Continuar</button>','pause');$('#rs').onclick=()=>{pn.style.display='none';G.st='play'}}}
+ else if(G.st=='pause'&&e.code=='KeyP'){pn.style.display='none';G.st='play'}});
+addEventListener('keyup',e=>K[e.code]=0);
+cv.onclick=()=>{if(G.st=='play')cv.requestPointerLock&&cv.requestPointerLock()};
+addEventListener('mousemove',e=>{if(document.pointerLockElement&&G.st=='play')P.a+=e.movementX*.003});
+function solid(x,y){return cell(x|0,y|0)}
+function mv(dx,dy){const r=.22;if(!solid(P.x+dx+Math.sign(dx)*r,P.y))P.x+=dx;if(!solid(P.x,P.y+dy+Math.sign(dy)*r))P.y+=dy}
+function free(x,y){return map[y]&&map[y][x]===0}
+function spawn(minD){for(let i=0;i<200;i++){const x=1+Math.random()*34|0,y=1+Math.random()*9|0;if(free(x,y)&&Math.hypot(x+.5-P.x,y+.5-P.y)>=minD+4*(i<150)){E.x=x+.5;E.y=y+.5;E.nx=null;return}}}
+function path(a,b){const k=(x,y)=>y*MW+x,s=k(a[0],a[1]),t=k(b[0],b[1]);if(s==t)return null;const q=[a],pr={[s]:-1};
+ while(q.length){const[c,r]=q.shift();if(k(c,r)==t)break;for(const[ox,oy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=c+ox,ny=r+oy,v=(map[ny]||[])[nx];if(v!==undefined&&v!=1&&v!=2&&pr[k(nx,ny)]===undefined){pr[k(nx,ny)]=k(c,r);q.push([nx,ny])}}}
+ if(pr[t]===undefined)return null;let p=t;while(pr[p]!=s)p=pr[p];return[p%MW,p/MW|0]}
+function target(){const fx=P.x+Math.cos(P.a)*1.1,fy=P.y+Math.sin(P.a)*1.1;
+ if(map[fy|0]&&map[fy|0][fx|0]==9)return{door:(fx|0)/7-1,dc:fx|0};
+ let b=null,bd=1.6;S.forEach(s=>{if(s.gone||s.kind=='ent'||s.kind=='lureS')return;const d=Math.hypot(s.x-P.x,s.y-P.y);if(d<bd&&((s.x-P.x)*Math.cos(P.a)+(s.y-P.y)*Math.sin(P.a))/d>.4){b=s;bd=d}});return b}
+function act(){const t=target();if(!t)return;
+ if(t.dc!==undefined){const d=doors[t.door];if(!d.open&&ev.size<REQ[t.door]){nz(.2,150,.5);return msg(`Porta trancada. Encontre mais documentos (${ev.size}/${REQ[t.door]}).`)}d.open=!d.open;nz(.5,260,.5);if(d.open&&t.door>0&&!G.scared[t.door]){G.scared[t.door]=1;setTimeout(()=>scare(1),500)}return}
+ if(t.kind=='doc'){read(t.id);t.gone=true}
+ else if(t.kind=='lure'){t.gone=true;G.lures+=2;hud();tn(800,.2,.2);panel(`<h2>📞 Telefone-isca</h2><p>Aperte <b>F</b> para deixá-lo tocando. O Empregador vai atrás do som por alguns segundos. (+2 usos)</p><button onclick="document.dispatchEvent(new Event('cl'))">Guardar</button>`)}
+ else if(t.kind=='mat'){mats.add(t.k);C.m.add(t.k);t.gone=true;tn(660,.3,.2);panel(`<h2>${MAT[t.k].e} ${MAT[t.k].n}</h2>${info(MAT[t.k])}<button onclick="document.dispatchEvent(new Event('cl'))">Guardar no inventário</button>`)}
+ else if(t.kind=='safe')panel(`<h2>🔒 Cofre</h2><p>Digite o código de 4 dígitos.</p><p><small>Dica: o código está num post-it na "Planilha de metas diárias" desta sala.</small></p><input id=cd maxlength=4 size=6> <button id=ok>Abrir</button><button id=cx>Sair</button>`),$('#cd').focus(),$('#cx').onclick=closeP,$('#ok').onclick=()=>{if($('#cd').value=='1742'){t.gone=true;read(5)}else{nz(.3,200,.5);msg('Código errado.');closeP()}};
+ else if(t.kind=='desk'){if(mats.size<5&&ev.size<EV.length)msg('Você ainda precisa de mais provas e materiais. Mas pode tentar protocolar.');carta(1)}}
+function lure(){if(G.lure)return msg('O telefone-isca já está tocando.');if(G.lures<1)return msg('Você não tem telefone-isca.');G.lures--;const s={x:P.x,y:P.y,img:IMG.lure,kind:'lureS',sc:.3,hv:.05};S.push(s);G.lure={x:P.x,y:P.y,t:9,rt:0,s};msg('Telefone-isca tocando! Afaste-se.');hud()}
+function read(i){ev.add(i);const e=EV[i];tn(520,.25,.15);panel(`<h2>📄 ${e.t}</h2><p>${e.x}</p><p><small>Evidência registrada na investigação (${ev.size}/${EV.length}).</small></p><button onclick="document.dispatchEvent(new Event('cl'))">Continuar</button>`)}
+function update(dt){
+ const run=K.ShiftLeft?1.7:1,f=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0),sd=(K.KeyD?1:0)-(K.KeyA?1:0),sp=2*run*dt;
+ P.a+=((K.ArrowRight?1:0)-(K.ArrowLeft?1:0))*2.3*dt;const c=Math.cos(P.a),s=Math.sin(P.a);
+ mv((c*f-s*sd)*sp,(s*f+c*sd)*sp);
+ if(f||sd){G.stepT-=dt*run;if(G.stepT<=0){G.stepT=.45;nz(.07,180,.15)}}
+ const nr=Math.min(4,P.x/7|0);if(nr!=G.room){G.room=nr;msg(`FASE ${nr+1} — ${NAMES[nr]}`);hud()}
+ let dist=99;
+ if(ev.size>=2||G.rage){if(!E.on){E.on=1;spawn(10);msg('Algo se move nos corredores...');scare(0)}
+  E.t-=dt;E.cd-=dt;dist=Math.hypot(E.x-P.x,E.y-P.y);
+  const L=G.lure;if(L){if((L.t-=dt)<=0){L.s.gone=true;G.lure=null;msg('O Empregador perdeu o interesse no telefone...')}else if((L.rt-=dt)<=0){L.rt=2;ring()}}
+  if(E.t<=0){E.t=.35;const Q=G.lure||P;E.nx=path([E.x|0,E.y|0],[Q.x|0,Q.y|0])}
+  if(E.nx&&E.cd<=0&&!(G.lure&&Math.hypot(E.x-G.lure.x,E.y-G.lure.y)<.7)){const tx=E.nx[0]+.5-E.x,ty=E.nx[1]+.5-E.y,d=Math.hypot(tx,ty)||1,v=(.8+.13*ev.size+.35*G.rage)*(dist<9?1.25:.8)*dt;E.x+=tx/d*Math.min(v,d);E.y+=ty/d*Math.min(v,d)}
+  if(dist<.8&&E.cd<=0){G.hp-=30;scare(1);E.cd=4;spawn(8);hud();if(G.hp<=0)return end(false)}
+  ES.x=E.x;ES.y=E.y;ES.sc=.95+Math.sin(performance.now()/300)*.03;ES.gone=false}else ES.gone=true;
+ if(dist>10&&G.hp<100){G.hp=Math.min(100,G.hp+3*dt);hud()}
+ if(cg){cg.gain.value=dist<8?(1-dist/8)*.08:0;co.frequency.value=82+Math.sin(performance.now()/180)*10}
+ $('#pr').textContent=dist<7?'⚠ ELE ESTÁ PERTO — CORRA (Shift)':(()=>{const t=target();return t?(t.dc!==undefined?'[E] porta':t.kind=='doc'?'[E] ler documento':t.kind=='lure'?'[E] pegar telefone-isca':t.kind=='mat'?'[E] pegar '+MAT[t.k].n:t.kind=='safe'?'[E] cofre':'[E] mesa do empregador'):''})();
+ G.ambT-=dt;if(G.ambT<=0){G.ambT=8+Math.random()*14;const r=Math.random();r<.3?ring():r<.6?keys():r<.85?nz(1.6,2400,.05):(nz(.1,150,.4),msg('Passos... atrás de você?'))}
+ if(G.msgT>0&&(G.msgT-=dt)<=0)$('#m').textContent=''}
+/* ================= RENDER ================= */
+const zb=new Array(W),gc=g.createLinearGradient(0,0,0,H/2),gf=g.createLinearGradient(0,H/2,0,H);
+gc.addColorStop(0,'#030305');gc.addColorStop(1,'#14141a');gf.addColorStop(0,'#0a0806');gf.addColorStop(1,'#2a2420');
+function render(){const fl=G.flick=Math.random()<.025?.2+Math.random()*.5:Math.min(1,G.flick+.08);
+ g.save();if(G.shake>0){g.translate((Math.random()-.5)*8*G.shake,(Math.random()-.5)*8*G.shake);G.shake-=.03}
+ g.fillStyle=gc;g.fillRect(-8,-8,W+16,H/2+8);g.fillStyle=gf;g.fillRect(-8,H/2,W+16,H/2+8);
+ const dx=Math.cos(P.a),dy=Math.sin(P.a),px=-dy*.66,py=dx*.66;
+ for(let x=0;x<W;x++){const cx=2*x/W-1,rx=dx+px*cx,ry=dy+py*cx;let mx=P.x|0,my=P.y|0;const ddx=Math.abs(1/rx),ddy=Math.abs(1/ry),sx=rx<0?-1:1,sy=ry<0?-1:1;
+  let sdx=(rx<0?P.x-mx:mx+1-P.x)*ddx,sdy=(ry<0?P.y-my:my+1-P.y)*ddy,side=0,v=0;
+  for(let i=0;i<64;i++){if(sdx<sdy){sdx+=ddx;mx+=sx;side=0}else{sdy+=ddy;my+=sy;side=1}if(v=cell(mx,my))break}
+  const d=Math.max(.05,side?sdy-ddy:sdx-ddx);zb[x]=d;let wx=side?P.x+d*rx:P.y+d*ry;wx-=Math.floor(wx);
+  const h=H/d|0,top=(H-h)/2|0;g.drawImage(T[v==9?3:v],wx*64|0,0,1,64,x,top,1,h);
+  const s=Math.min(1,fl*(1.25-d/8))*(side?.7:1);if(s<1){g.fillStyle=`rgba(0,0,0,${1-Math.max(.03,s)})`;g.fillRect(x,top,1,h)}}
+ const inv=1/(px*dy-dx*py);
+ S.filter(s=>!s.gone).map(s=>({s,d:(s.x-P.x)**2+(s.y-P.y)**2})).sort((a,b)=>b.d-a.d).forEach(({s})=>{
+  const sx=s.x-P.x,sy=s.y-P.y,tX=inv*(dy*sx-dx*sy),tY=inv*(-py*sx+px*sy);if(tY<.2)return;
+  const scr=W/2*(1+tX/tY),u=H/tY,sh=u*s.sc,sw=sh*s.img.width/s.img.height,fy=H/2+u/2-(s.hv+(s.kind=='ent'?0:Math.sin(performance.now()/400+s.x)*.02))*u,x0=scr-sw/2|0,x1=scr+sw/2|0;
+  g.globalAlpha=Math.min(1,Math.max(.25,fl*(1.2-tY/9)));
+  for(let x=Math.max(0,x0);x<Math.min(W,x1);x++)if(tY<zb[x])g.drawImage(s.img,(x-x0)/sw*s.img.width|0,0,1,s.img.height,x,fy-sh,1,sh);
+  g.globalAlpha=1});
+ g.restore()}
+let last=0;
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(G.st=='play')update(dt);render();requestAnimationFrame(loop)}
+menu();requestAnimationFrame(loop);
+})();
+</script>
+</body></html>
